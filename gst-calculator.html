@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GST Ledger — Tax Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@400;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1B2A4A;
+    --paper:#FAF9F6;
+    --paper-2:#F1EEE6;
+    --stamp:#2F6844;
+    --gold:#B9852F;
+    --slate:#6B7280;
+    --rust:#B0432E;
+    --line:#D8D2C4;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper-2);
+    background-image:
+      linear-gradient(var(--paper-2) 1px, transparent 1px),
+      linear-gradient(90deg, var(--paper-2) 1px, transparent 1px);
+    color:var(--ink);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    padding:40px 16px;
+  }
+  .sheet{
+    width:100%;
+    max-width:640px;
+    background:var(--paper);
+    border:1px solid var(--line);
+    box-shadow:0 1px 0 var(--line), 0 30px 60px -30px rgba(27,42,74,0.25);
+    position:relative;
+  }
+  .sheet::before{
+    content:"";
+    position:absolute;
+    top:0; left:0; right:0; height:6px;
+    background:repeating-linear-gradient(90deg, var(--ink) 0 14px, transparent 14px 22px);
+    opacity:0.9;
+  }
+  header{
+    padding:36px 40px 24px;
+    border-bottom:1px dashed var(--line);
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color:var(--gold);
+    margin:0 0 8px;
+  }
+  h1{
+    font-family:'Zilla Slab', serif;
+    font-weight:700;
+    font-size:34px;
+    margin:0 0 6px;
+    letter-spacing:-0.01em;
+  }
+  .sub{
+    color:var(--slate);
+    font-size:14.5px;
+    margin:0;
+    max-width:48ch;
+  }
+
+  .body{ padding:28px 40px 36px; }
+
+  .field{ margin-bottom:20px; }
+  label{
+    display:block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--slate);
+    margin-bottom:8px;
+  }
+  input[type=number]{
+    width:100%;
+    border:1px solid var(--line);
+    background:#fff;
+    padding:12px 14px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:18px;
+    color:var(--ink);
+    border-radius:2px;
+    outline:none;
+    transition:border-color .15s;
+  }
+  input[type=number]:focus{ border-color:var(--ink); }
+
+  .toggle{
+    display:flex;
+    border:1px solid var(--ink);
+    border-radius:2px;
+    overflow:hidden;
+  }
+  .toggle button{
+    flex:1;
+    padding:11px 6px;
+    background:var(--paper);
+    border:none;
+    font-family:'Inter', sans-serif;
+    font-weight:600;
+    font-size:12.5px;
+    color:var(--ink);
+    cursor:pointer;
+    transition:background .15s,color .15s;
+    border-right:1px solid var(--ink);
+  }
+  .toggle button:last-child{ border-right:none; }
+  .toggle button.active{ background:var(--ink); color:var(--paper); }
+  .mode-note{
+    font-size:12.5px;
+    color:var(--slate);
+    margin-top:8px;
+    line-height:1.5;
+  }
+
+  .rate-grid{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:8px;
+  }
+  .rate-grid button{
+    padding:10px 6px;
+    border:1px solid var(--line);
+    background:#fff;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:14px;
+    font-weight:500;
+    color:var(--ink);
+    cursor:pointer;
+    border-radius:2px;
+    transition:all .15s;
+  }
+  .rate-grid button.active{
+    background:var(--stamp);
+    border-color:var(--stamp);
+    color:#fff;
+  }
+  .custom-rate{
+    margin-top:8px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .custom-rate input{
+    width:100%;
+  }
+  .custom-rate span{
+    font-family:'IBM Plex Mono', monospace;
+    color:var(--slate);
+    font-size:14px;
+  }
+
+  .supply-note{
+    font-size:12.5px;
+    color:var(--slate);
+    margin-top:8px;
+    line-height:1.5;
+  }
+
+  /* Receipt / result area */
+  .receipt{
+    margin-top:8px;
+    background:var(--ink);
+    color:var(--paper);
+    padding:28px 30px 26px;
+    position:relative;
+    border-radius:2px;
+  }
+  .receipt::before, .receipt::after{
+    content:"";
+    position:absolute;
+    left:0; right:0;
+    height:10px;
+    background-image:radial-gradient(circle, var(--paper-2) 5px, transparent 5.5px);
+    background-size:20px 20px;
+    background-position:0 -5px;
+  }
+  .receipt::before{ top:-5px; }
+  .receipt::after{ bottom:-5px; background-position:0 4.5px; }
+
+  .receipt-title{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.15em;
+    text-transform:uppercase;
+    color:var(--gold);
+    margin:0 0 18px;
+    display:flex;
+    justify-content:space-between;
+  }
+  .rline{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:14px;
+    padding:7px 0;
+    border-bottom:1px dashed rgba(250,249,246,0.18);
+  }
+  .rline .k{ color:rgba(250,249,246,0.7); }
+  .rline .v{ font-weight:500; }
+  .rline.split .k{ padding-left:14px; color:rgba(250,249,246,0.55); font-size:13px; }
+  .rline.total{
+    border-bottom:none;
+    margin-top:10px;
+    padding-top:14px;
+    border-top:2px solid var(--gold);
+  }
+  .rline.total .k{
+    color:var(--paper);
+    font-family:'Zilla Slab', serif;
+    font-size:15px;
+    font-weight:600;
+    text-transform:uppercase;
+    letter-spacing:0.03em;
+  }
+  .rline.total .v{
+    font-size:22px;
+    font-weight:600;
+    color:#fff;
+  }
+  .rline.unit .v{ color:var(--gold); }
+
+  .qty-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    padding:8px 0 16px;
+  }
+  .qty-row label{
+    color:rgba(250,249,246,0.7);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    letter-spacing:0.04em;
+    text-transform:none;
+    margin:0;
+  }
+  .qty-row input{
+    width:120px;
+    text-align:right;
+    background:rgba(250,249,246,0.08);
+    border:1px solid rgba(250,249,246,0.3);
+    color:var(--paper);
+    padding:8px 10px;
+    font-size:16px;
+  }
+  .qty-row input:focus{ border-color:var(--gold); }
+
+  .qty-hint{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:rgba(250,249,246,0.55);
+    margin:-6px 0 14px;
+    text-align:right;
+  }
+
+  footer{
+    padding:16px 40px 28px;
+    font-size:12px;
+    color:var(--slate);
+    font-family:'IBM Plex Mono', monospace;
+  }
+
+  @media (max-width:480px){
+    header, .body, footer{ padding-left:22px; padding-right:22px; }
+    h1{ font-size:27px; }
+    .rate-grid{ grid-template-columns:repeat(3,1fr); }
+    .toggle button{ font-size:11px; padding:10px 4px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sheet">
+  <header>
+    <p class="eyebrow">Ledger No. GST-01</p>
+    <h1>GST Calculator</h1>
+    <p class="sub" id="pageSub">Add or remove GST on a per-unit price, split it into CGST/SGST or IGST, and total it across quantity.</p>
+  </header>
+
+  <div class="body">
+
+    <div class="field">
+      <label>Calculation mode</label>
+      <div class="toggle" id="modeToggle">
+        <button data-mode="exclusive">Add GST</button>
+        <button data-mode="inclusive" class="active">Remove GST</button>
+        <button data-mode="findQty">Find Quantity</button>
+      </div>
+      <p class="mode-note" id="modeNote">Enter the price per unit including GST — Step 1 gives you the price excluding GST, then Step 2 totals it by quantity.</p>
+    </div>
+
+    <div class="field">
+      <label id="priceLabel">Price per unit (incl. GST)</label>
+      <input type="number" id="price" placeholder="0.00" inputmode="decimal">
+    </div>
+
+    <div class="field">
+      <label>GST rate</label>
+      <div class="rate-grid" id="rateGrid">
+        <button data-rate="0">0%</button>
+        <button data-rate="5">5%</button>
+        <button data-rate="12">12%</button>
+        <button data-rate="18" class="active">18%</button>
+        <button data-rate="28">28%</button>
+        <button data-rate="custom">Custom</button>
+      </div>
+      <div class="custom-rate" id="customRateWrap" style="display:none;">
+        <input type="number" id="customRate" placeholder="Enter rate" inputmode="decimal">
+        <span>%</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Supply type</label>
+      <div class="toggle" id="supplyToggle">
+        <button data-supply="intra" class="active">Intrastate (CGST + SGST)</button>
+        <button data-supply="inter">Interstate (IGST)</button>
+      </div>
+      <p class="supply-note">Intrastate splits the tax evenly into CGST and SGST. Interstate applies the full rate as IGST.</p>
+    </div>
+
+    <!-- Receipt -->
+    <div class="receipt">
+      <p class="receipt-title"><span>Step 1 — Per unit</span><span id="rateEcho">18% GST</span></p>
+
+      <div class="rline">
+        <span class="k" id="inputLineLabel">Price / unit (incl. GST)</span>
+        <span class="v" id="outInputUnit">₹0.00</span>
+      </div>
+      <div class="rline">
+        <span class="k">GST / unit</span>
+        <span class="v" id="outGstUnit">₹0.00</span>
+      </div>
+      <div class="rline split" id="cgstLine">
+        <span class="k">— CGST / unit</span>
+        <span class="v" id="outCgstUnit">₹0.00</span>
+      </div>
+      <div class="rline split" id="sgstLine">
+        <span class="k">— SGST / unit</span>
+        <span class="v" id="outSgstUnit">₹0.00</span>
+      </div>
+      <div class="rline split" id="igstLine" style="display:none;">
+        <span class="k">— IGST / unit</span>
+        <span class="v" id="outIgstUnit">₹0.00</span>
+      </div>
+      <div class="rline unit">
+        <span class="k" id="outputLineLabel">Price / unit (excl. GST)</span>
+        <span class="v" id="outOutputUnit">₹0.00</span>
+      </div>
+
+      <p class="receipt-title" id="step2Title" style="margin-top:22px;"><span>Step 2 — For quantity</span><span id="qtyEcho">× 1 unit</span></p>
+
+      <!-- Quantity input mode (exclusive / inclusive) -->
+      <div id="qtyInputBlock">
+        <div class="qty-row">
+          <label for="qty">How many units?</label>
+          <input type="number" id="qty" value="1" min="1" inputmode="numeric">
+        </div>
+      </div>
+
+      <!-- Total amount input mode (findQty) -->
+      <div id="totalInputBlock" style="display:none;">
+        <div class="qty-row">
+          <label for="totalIncl">Total amount (incl. GST)</label>
+          <input type="number" id="totalIncl" placeholder="0.00" inputmode="decimal">
+        </div>
+        <p class="qty-hint" id="qtyResultHint">= 0 units</p>
+      </div>
+
+      <div class="rline" id="baseTotalLine">
+        <span class="k">Price excl. GST × qty</span>
+        <span class="v" id="outBaseTotal">₹0.00</span>
+      </div>
+      <div class="rline">
+        <span class="k">Total GST</span>
+        <span class="v" id="outGstTotal">₹0.00</span>
+      </div>
+      <div class="rline total">
+        <span class="k" id="grandTotalLabel">Total (incl. GST)</span>
+        <span class="v" id="outFinalTotal">₹0.00</span>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>Amounts shown in ₹ · rounds to two decimal places</footer>
+</div>
+
+<script>
+  const state = { mode:'inclusive', rate:18, supply:'intra' };
+
+  const priceEl = document.getElementById('price');
+  const qtyEl = document.getElementById('qty');
+  const totalInclEl = document.getElementById('totalIncl');
+  const priceLabel = document.getElementById('priceLabel');
+  const customRateWrap = document.getElementById('customRateWrap');
+  const customRateEl = document.getElementById('customRate');
+  const rateEcho = document.getElementById('rateEcho');
+  const modeNote = document.getElementById('modeNote');
+  const qtyInputBlock = document.getElementById('qtyInputBlock');
+  const totalInputBlock = document.getElementById('totalInputBlock');
+  const step2Title = document.getElementById('step2Title');
+  const grandTotalLabel = document.getElementById('grandTotalLabel');
+  const baseTotalLine = document.getElementById('baseTotalLine');
+
+  const MODE_NOTES = {
+    exclusive: 'Enter the price per unit excluding GST — Step 1 gives you the price including GST, then Step 2 totals it by quantity.',
+    inclusive: 'Enter the price per unit including GST — Step 1 gives you the price excluding GST, then Step 2 totals it by quantity.',
+    findQty: 'Enter the price per unit excluding GST, plus the total amount including GST you were charged — Step 2 works out how many units that covers.'
+  };
+
+  document.getElementById('modeToggle').addEventListener('click', e=>{
+    const btn = e.target.closest('button'); if(!btn) return;
+    document.querySelectorAll('#modeToggle button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    state.mode = btn.dataset.mode;
+    modeNote.textContent = MODE_NOTES[state.mode];
+
+    if(state.mode === 'inclusive'){
+      priceLabel.textContent = 'Price per unit (incl. GST)';
+    } else {
+      priceLabel.textContent = 'Price per unit (excl. GST)';
+    }
+
+    if(state.mode === 'findQty'){
+      qtyInputBlock.style.display = 'none';
+      totalInputBlock.style.display = 'block';
+      step2Title.querySelector('span:first-child').textContent = 'Step 2 — Find quantity';
+      grandTotalLabel.textContent = 'Quantity needed';
+      baseTotalLine.style.display = 'flex';
+    } else {
+      qtyInputBlock.style.display = 'block';
+      totalInputBlock.style.display = 'none';
+      step2Title.querySelector('span:first-child').textContent = 'Step 2 — For quantity';
+      grandTotalLabel.textContent = 'Total (incl. GST)';
+      baseTotalLine.style.display = 'flex';
+    }
+
+    calculate();
+  });
+
+  document.getElementById('rateGrid').addEventListener('click', e=>{
+    const btn = e.target.closest('button'); if(!btn) return;
+    document.querySelectorAll('#rateGrid button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    if(btn.dataset.rate === 'custom'){
+      customRateWrap.style.display = 'flex';
+      state.rate = parseFloat(customRateEl.value) || 0;
+    } else {
+      customRateWrap.style.display = 'none';
+      state.rate = parseFloat(btn.dataset.rate);
+    }
+    calculate();
+  });
+
+  customRateEl.addEventListener('input', ()=>{
+    state.rate = parseFloat(customRateEl.value) || 0;
+    calculate();
+  });
+
+  document.getElementById('supplyToggle').addEventListener('click', e=>{
+    const btn = e.target.closest('button'); if(!btn) return;
+    document.querySelectorAll('#supplyToggle button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    state.supply = btn.dataset.supply;
+    document.getElementById('cgstLine').style.display = state.supply==='intra' ? 'flex':'none';
+    document.getElementById('sgstLine').style.display = state.supply==='intra' ? 'flex':'none';
+    document.getElementById('igstLine').style.display = state.supply==='inter' ? 'flex':'none';
+    calculate();
+  });
+
+  [priceEl, qtyEl, totalInclEl].forEach(el => el.addEventListener('input', calculate));
+
+  function fmt(n){
+    if(!isFinite(n)) n = 0;
+    return '₹' + n.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+
+  function calculate(){
+    const price = parseFloat(priceEl.value) || 0;
+    const rate = state.rate || 0;
+
+    // Step 1: always derive baseUnit (excl GST) and finalUnit (incl GST) per unit
+    let baseUnit, gstUnit, finalUnit;
+    if(state.mode === 'inclusive'){
+      finalUnit = price;
+      baseUnit = finalUnit / (1 + rate/100);
+      gstUnit = finalUnit - baseUnit;
+    } else {
+      // exclusive and findQty both take price as the excl-GST unit price
+      baseUnit = price;
+      gstUnit = baseUnit * rate / 100;
+      finalUnit = baseUnit + gstUnit;
+    }
+
+    const cgstUnit = gstUnit / 2;
+    const sgstUnit = gstUnit / 2;
+    const igstUnit = gstUnit;
+
+    rateEcho.textContent = rate + '% GST';
+
+    if(state.mode === 'inclusive'){
+      document.getElementById('inputLineLabel').textContent = 'Price / unit (incl. GST)';
+      document.getElementById('outputLineLabel').textContent = 'Price / unit (excl. GST)';
+      document.getElementById('outInputUnit').textContent = fmt(finalUnit);
+      document.getElementById('outOutputUnit').textContent = fmt(baseUnit);
+    } else {
+      document.getElementById('inputLineLabel').textContent = 'Price / unit (excl. GST)';
+      document.getElementById('outputLineLabel').textContent = 'Price / unit (incl. GST)';
+      document.getElementById('outInputUnit').textContent = fmt(baseUnit);
+      document.getElementById('outOutputUnit').textContent = fmt(finalUnit);
+    }
+
+    document.getElementById('outGstUnit').textContent = fmt(gstUnit);
+    document.getElementById('outCgstUnit').textContent = fmt(cgstUnit);
+    document.getElementById('outSgstUnit').textContent = fmt(sgstUnit);
+    document.getElementById('outIgstUnit').textContent = fmt(igstUnit);
+
+    // Step 2
+    if(state.mode === 'findQty'){
+      const totalIncl = parseFloat(totalInclEl.value) || 0;
+      const qtyExact = finalUnit > 0 ? (totalIncl / finalUnit) : 0;
+      const qtyRounded = Math.round(qtyExact);
+
+      document.getElementById('qtyResultHint').textContent =
+        qtyExact > 0 ? ('≈ ' + qtyRounded + (qtyRounded === 1 ? ' unit (rounded)' : ' units (rounded)')) : '';
+
+      document.getElementById('outBaseTotal').textContent = fmt(baseUnit * qtyExact);
+      document.getElementById('outGstTotal').textContent = fmt(gstUnit * qtyExact);
+      document.getElementById('outFinalTotal').textContent =
+        (isFinite(qtyExact) ? qtyExact.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}) : '0.00') + ' units';
+    } else {
+      const qty = Math.max(1, parseFloat(qtyEl.value) || 1);
+      document.getElementById('qtyEcho').textContent = '× ' + qty + (qty === 1 ? ' unit' : ' units');
+      document.getElementById('outBaseTotal').textContent = fmt(baseUnit * qty);
+      document.getElementById('outGstTotal').textContent = fmt(gstUnit * qty);
+      document.getElementById('outFinalTotal').textContent = fmt(finalUnit * qty);
+    }
+  }
+
+  calculate();
+</script>
+
+</body>
+</html>
